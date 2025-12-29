@@ -89,15 +89,21 @@
 (define project-root 
   (let ([dir (or (current-load-relative-directory) 
                  (current-directory))])
-    (if (path? dir)
-        (simplify-path (build-path dir ".."))
-        (current-directory))))
+    (define root-path
+      (if (path? dir)
+          (simplify-path (build-path dir ".."))  ; 从src目录向上一级到项目根目录
+          (current-directory)))
+    (log-info (string-append "项目根目录: " (path->string root-path)))
+    root-path))
 
 ;; 处理静态文件请求
 (define (handle-static-file file-name content-type)
-  (define full-path (build-path project-root "static" file-name))
+  ;; 使用绝对路径直接指向racket-todo-app/static目录
+  (define full-path (build-path "/Users/kejincai/dev/racket-todo-app/static" file-name))
+  
   (log-info (string-append "尝试读取静态文件: " (path->string full-path)))
   (log-info (string-append "文件是否存在: " (if (file-exists? full-path) "是" "否")))
+  
   (if (file-exists? full-path)
       (response/full
        200 #"OK"
@@ -216,21 +222,27 @@
    "  <link rel='stylesheet' href='/static/style.css'>\n"
    "</head>\n"
    "<body>\n"
-   "  <div class='welcome'>\n"
-   "    <h1>欢迎使用 Racket TODO 应用</h1>\n"
-   "    <p>请登录以开始管理您的任务</p>\n"
-   "  </div>\n"
-   "  <div class='login-form'>\n"
-   "    <h2>用户登录</h2>\n"
-   "    <form id='login-form'>\n"
-   "      <input type='text' id='username' placeholder='用户名' required>\n"
-   "      <input type='password' id='password' placeholder='密码' required>\n"
-   "      <button type='submit'>登录</button>\n"
-   "    </form>\n"
-   "    <div id='error-message' class='error'></div>\n"
-   "    <p style='text-align: center; margin-top: 20px;'>\n"
-   "      <small>测试账号: testuser / test123</small>\n"
-   "    </p>\n"
+   "  <div class='container'>\n"
+   "    <div class='welcome'>\n"
+   "      <h1>欢迎使用 Racket TODO 应用</h1>\n"
+   "      <p>请登录以开始管理您的任务</p>\n"
+   "    </div>\n"
+   "    <div class='login-form'>\n"
+   "      <h2>用户登录</h2>\n"
+   "      <form id='login-form'>\n"
+   "        <div class='form-group'>\n"
+   "          <input type='text' id='username' class='form-control' placeholder='用户名' required>\n"
+   "        </div>\n"
+   "        <div class='form-group'>\n"
+   "          <input type='password' id='password' class='form-control' placeholder='密码' required>\n"
+   "        </div>\n"
+   "        <button type='submit' class='btn btn-primary'>登录</button>\n"
+   "      </form>\n"
+   "      <div id='error-message' class='error'></div>\n"
+   "      <p style='text-align: center; margin-top: 20px;'>\n"
+   "        <small>测试账号: testuser / test123</small>\n"
+   "      </p>\n"
+   "    </div>\n"
    "  </div>\n"
    "  <script src='/static/app.js'></script>\n"
    "</body>\n"
@@ -248,26 +260,46 @@
    "  <link rel='stylesheet' href='/static/style.css'>\n"
    "</head>\n"
    "<body>\n"
-   "  <div class='header'>\n"
-   "    <h1>Racket TODO 应用</h1>\n"
+   "  <div class='container'>\n"
+   "    <div class='header'>\n"
+   "      <h1>Racket TODO 应用</h1>\n"
+   "      <div class='header-controls'>\n"
+   "        <button id='theme-toggle' class='theme-toggle'>🌙 深色模式</button>\n"
+   "        <span>欢迎回来！</span>\n"
+   "        <button onclick='logout()' class='btn btn-secondary'>登出</button>\n"
+   "      </div>\n"
+   "    </div>\n"
    "    <div>\n"
-   "      <span>欢迎回来！</span>\n"
-   "      <button onclick='logout()'>登出</button>\n"
+   "      <h2>添加新任务</h2>\n"
+   "      <form id='add-form'>\n"
+   "        <div class='form-group'>\n"
+   "          <input type='text' id='title' class='form-control' placeholder='任务标题' required maxlength='100'>\n"
+   "          <div id='title-counter' class='char-counter'>0/100</div>\n"
+   "        </div>\n"
+   "        <div class='form-group'>\n"
+   "          <textarea id='description' class='form-control' placeholder='任务描述' maxlength='500'></textarea>\n"
+   "          <div id='description-counter' class='char-counter'>0/500</div>\n"
+   "        </div>\n"
+   "        <button type='submit' class='btn btn-primary'>添加任务</button>\n"
+   "      </form>\n"
    "    </div>\n"
-   "  </div>\n"
-   "  <div>\n"
-   "    <h2>添加新任务</h2>\n"
-   "    <form id='add-form'>\n"
-   "      <input type='text' id='title' placeholder='任务标题' required maxlength='100'>\n"
-   "      <textarea id='description' placeholder='任务描述' maxlength='500'></textarea>\n"
-   "      <button type='submit'>添加任务</button>\n"
-   "    </form>\n"
-   "  </div>\n"
-   "  <div>\n"
-   "    <h2>任务列表</h2>\n"
-   "    <div id='todos'>\n"
+   "    <div class='todo-list'>\n"
+   "      <h2>任务列表</h2>\n"
+   "      <div id='todos'>\n"
    (generate-todos-html todos)
+   "      </div>\n"
    "    </div>\n"
+   "  </div>\n"
+   "  <!-- 键盘快捷键提示 -->\n"
+   "  <div id='keyboard-shortcuts' class='keyboard-shortcuts'>\n"
+   "    <h4>键盘快捷键</h4>\n"
+   "    <ul>\n"
+   "      <li><kbd>Ctrl+N</kbd> 新建任务</li>\n"
+   "      <li><kbd>Ctrl+Enter</kbd> 提交表单</li>\n"
+   "      <li><kbd>Ctrl+D</kbd> 切换主题</li>\n"
+   "      <li><kbd>F1</kbd> 显示/隐藏帮助</li>\n"
+   "      <li><kbd>Esc</kbd> 关闭帮助</li>\n"
+   "    </ul>\n"
    "  </div>\n"
    "  <script src='/static/app.js'></script>\n"
    "</body>\n"
@@ -276,7 +308,7 @@
 ;; 生成TODO项目的HTML
 (define (generate-todos-html todos)
   (if (null? todos)
-      "<p>暂无任务</p>"
+      "<p class='text-muted'>暂无任务，点击上方添加新任务开始吧！</p>"
       (apply string-append
              (map (lambda (todo)
                     (define id (vector-ref todo 0))
@@ -286,16 +318,26 @@
                     (define created-at (vector-ref todo 4))
                     
                     (string-append
-                     "<div class='todo-item " (if completed "completed" "") "'>"
-                     "  <h3>" title "</h3>"
+                     "<div class='todo-item " (if completed "completed" "") "' draggable='true'>"
+                     "  <div class='todo-content'>"
+                     "    <div class='todo-info'>"
+                     "      <div class='todo-title'>" title "</div>"
                      (if (and description (not (string=? description "")))
-                         (string-append "<p>" description "</p>")
+                         (string-append "      <div class='todo-description'>" description "</div>")
                          "")
-                     "  <small>创建时间: " created-at "</small><br>"
-                     "  <button onclick='toggleTodo(" (number->string id) ", " (if completed "false" "true") ")'>"
-                     (if completed "标记未完成" "标记完成")
-                     "  </button>"
-                     "  <button onclick='deleteTodo(" (number->string id) ")'>删除</button>"
+                     "      <div class='todo-meta'>"
+                     "        <span>创建时间: " created-at "</span>"
+                     "        <span>状态: " (if completed "已完成" "进行中") "</span>"
+                     "      </div>"
+                     "    </div>"
+                     "    <div class='todo-actions'>"
+                     "      <button onclick='toggleTodo(" (number->string id) ", " (if completed "false" "true") ")' "
+                     "              class='btn " (if completed "btn-secondary" "btn-success") "'>"
+                     (if completed "重新激活" "标记完成")
+                     "      </button>"
+                     "      <button onclick='deleteTodo(" (number->string id) ")' class='btn btn-danger'>删除</button>"
+                     "    </div>"
+                     "  </div>"
                      "</div>"))
                   todos))))
 
