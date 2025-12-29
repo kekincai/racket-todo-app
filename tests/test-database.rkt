@@ -2,8 +2,8 @@
 
 ;; 数据库操作单元测试
 
-(require "test-framework.rkt"
-         "database.rkt"
+(require "../src/test-framework.rkt"
+         "../src/database.rkt"
          db)
 
 (provide run-database-tests)

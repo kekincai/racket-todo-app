@@ -2,7 +2,7 @@
 
 ;; Web服务器功能单元测试
 
-(require "test-framework.rkt"
+(require "../src/test-framework.rkt"
          net/url)
 
 (provide run-web-server-tests)

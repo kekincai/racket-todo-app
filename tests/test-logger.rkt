@@ -2,8 +2,8 @@
 
 ;; 日志功能单元测试
 
-(require "test-framework.rkt"
-         "logger.rkt"
+(require "../src/test-framework.rkt"
+         "../src/logger.rkt"
          racket/date)
 
 (provide run-logger-tests)

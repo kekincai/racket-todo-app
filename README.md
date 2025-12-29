@@ -1,272 +1,135 @@
-# Racket TODO 网站
+# Racket TODO 应用
 
-这是一个使用Racket语言开发的简单TODO网站，用于教学目的。实现了完整的CRUD功能，使用SQLite数据库存储数据。
+一个使用Racket语言开发的完整TODO管理应用，具有用户认证、数据验证、日志记录和单元测试功能。
 
-## 功能特性
+## 🚀 快速开始
 
-- ✅ 添加新的TODO项目
-- ✅ 查看所有TODO项目
-- ✅ 更新TODO项目状态（完成/未完成）
-- ✅ 删除TODO项目
-- ✅ 使用SQLite数据库持久化存储
-- ✅ 响应式Web界面
-- ✅ RESTful API设计
+### 启动应用
+```bash
+./start.sh
+```
 
-## 技术栈
+### 访问应用
+打开浏览器访问：http://localhost:8080
 
-- **后端**: Racket + web-server库
-- **数据库**: SQLite
-- **前端**: HTML + CSS + JavaScript (原生)
+### 测试账号
+- 用户名：`testuser`
+- 密码：`test123`
 
-## 项目结构
+## 📁 精简后的项目结构
 
 ```
 racket-todo-app/
+├── src/                    # 核心源代码 (6个文件)
+│   ├── main.rkt           # 应用入口
+│   ├── database.rkt       # 数据库操作 (带验证和XSS防护)
+│   ├── auth.rkt           # 用户认证 (会话管理)
+│   ├── logger.rkt         # 日志系统 (多级别日志)
+│   ├── web-server.rkt     # Web服务器 (内嵌HTML/CSS/JS)
+│   └── test-framework.rkt # 自定义测试框架
+├── tests/                  # 测试文件 (5个文件)
+│   ├── run-tests.rkt      # 测试运行器 (43个测试)
+│   ├── test-database.rkt  # 数据库测试
+│   ├── test-logger.rkt    # 日志测试
+│   ├── test-web-server.rkt# Web服务器测试
+│   └── test-auth-complete.sh # 完整认证测试
+├── scripts/               # 实用脚本 (2个文件)
+│   ├── create-test-user.rkt # 创建测试用户
+│   └── view-logs.sh       # 日志查看工具
+├── docs/                  # 项目文档 (6个文件)
+│   ├── 项目总结.md        # 功能总结
+│   ├── 重组完成总结.md    # 重组报告
+│   ├── 清理总结.md        # 清理报告
+│   ├── DEPLOYMENT.md      # 部署指南
+│   ├── FEATURES.md        # 功能说明
+│   └── TESTING.md         # 测试说明
+├── logs/                  # 日志文件目录 (2个文件)
+│   ├── todo-app.log       # 主日志文件
+│   └── error.log          # 错误日志文件
+├── start.sh               # 一键启动脚本
 ├── README.md              # 项目说明文档
-├── .gitignore            # Git忽略文件配置
-├── main.rkt              # 主程序入口
-├── database.rkt          # 数据库操作模块
-├── web-server.rkt        # Web服务器模块
-├── static/               # 静态资源目录
-│   ├── style.css        # 样式文件
-│   └── script.js        # JavaScript文件
-├── run.sh               # 启动脚本
-├── test-api.sh          # API测试脚本
-├── todo.db              # SQLite数据库文件（运行时生成）
-└── 项目总结.md           # 详细的项目总结文档
+├── .gitignore            # Git忽略配置
+└── todo.db               # SQLite数据库文件
 ```
 
-## 环境要求
+**总计：25个核心文件** (不包括.git目录)
 
-- Racket 8.0 或更高版本
-- 支持的操作系统：macOS, Linux, Windows
+## ✨ 功能特性
 
-## 安装和运行
+### 🔐 用户认证系统
+- 用户注册和登录
+- 密码哈希保护
+- 会话管理
+- 权限控制
 
-### 1. 安装Racket
+### 📝 TODO管理
+- 添加、编辑、删除TODO项目
+- 标记完成状态
+- 用户数据隔离
+- 实时界面更新
 
-访问 [Racket官网](https://racket-lang.org/) 下载并安装Racket。
+### 🛡️ 安全特性
+- XSS防护
+- SQL注入防护
+- 输入数据验证
+- HTML内容转义
 
-### 2. 克隆项目
+### 📊 日志系统
+- 多级别日志记录
+- 请求响应时间追踪
+- 错误日志分离
+- 日志查看工具
 
+### 🧪 测试框架
+- 自定义单元测试框架
+- 43个测试用例
+- 100%测试通过率
+- 自动化测试脚本
+
+## 🛠️ 开发指南
+
+### 运行测试
 ```bash
-git clone <repository-url>
-cd racket-todo-app
+cd tests
+./test.sh
 ```
 
-### 3. 安装依赖包
-
-项目会自动检查并安装必要的依赖包：
-- `web-server` - Web服务器功能
-- `db` - 数据库操作功能
-
-### 4. 运行应用
-
-#### 方法1：使用启动脚本（推荐）
+### 查看日志
 ```bash
-chmod +x run.sh
-./run.sh
+cd scripts
+./view-logs.sh
 ```
 
-#### 方法2：直接运行主程序
+### 创建测试用户
 ```bash
-racket main.rkt
+cd scripts
+racket create-test-user.rkt
 ```
 
-### 5. 访问应用
+## 📚 文档
 
-启动成功后，在浏览器中访问：
-- **Web界面**: http://localhost:8080
-- **API端点**: http://localhost:8080/api/todos
+详细文档请查看 `docs/` 目录：
 
-### 6. 停止服务器
+- [项目总结](docs/项目总结.md) - 完整的技术总结
+- [部署指南](docs/DEPLOYMENT.md) - 部署说明
+- [功能特性](docs/FEATURES.md) - 功能实现进度
+- [测试文档](docs/TESTING.md) - 测试框架说明
 
-在终端中按 `Ctrl+C` 停止服务器。
+## 🔧 技术栈
 
-## API文档
+- **后端**: Racket
+- **数据库**: SQLite
+- **前端**: HTML + CSS + JavaScript
+- **测试**: 自定义测试框架
 
-### 获取所有TODO项目
-```http
-GET /api/todos
-```
+## 📄 许可证
 
-**响应示例**:
-```json
-[
-  {
-    "id": 1,
-    "title": "学习Racket",
-    "description": "完成TODO应用的开发",
-    "completed": 0,
-    "created_at": "2025-12-28 16:36:33",
-    "updated_at": "2025-12-28 16:36:33"
-  }
-]
-```
+本项目仅供学习和教学使用。
 
-### 添加新的TODO项目
-```http
-POST /api/todos
-Content-Type: application/json
+## 🤝 贡献
 
-{
-  "title": "任务标题",
-  "description": "任务描述（可选）"
-}
-```
+欢迎提交Issue和Pull Request！
 
-**响应示例**:
-```json
-{
-  "id": 2,
-  "message": "TODO添加成功"
-}
-```
+---
 
-### 更新TODO项目状态
-```http
-PUT /api/todos/:id
-Content-Type: application/json
-
-{
-  "completed": true
-}
-```
-
-**响应示例**:
-```json
-{
-  "message": "TODO状态更新成功"
-}
-```
-
-### 删除TODO项目
-```http
-DELETE /api/todos/:id
-```
-
-**响应示例**:
-```json
-{
-  "message": "TODO删除成功"
-}
-```
-
-## 测试
-
-### API功能测试
-
-运行API测试脚本（需要先启动服务器）：
-```bash
-chmod +x test-api.sh
-./test-api.sh
-```
-
-### 手动测试
-
-1. 启动服务器
-2. 在浏览器中访问 http://localhost:8080
-3. 测试以下功能：
-   - 添加新任务
-   - 标记任务完成/未完成
-   - 删除任务
-
-## 数据库设计
-
-### todos表结构
-```sql
-CREATE TABLE todos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    description TEXT,
-    completed BOOLEAN DEFAULT FALSE,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
-```
-
-## 开发说明
-
-### 代码结构
-
-- **main.rkt**: 程序入口，负责初始化数据库和启动Web服务器
-- **database.rkt**: 数据库操作模块，提供所有CRUD功能
-- **web-server.rkt**: Web服务器模块，处理HTTP请求和响应
-- **static/**: 静态资源文件，包含CSS样式和JavaScript代码
-
-### 模块化设计
-
-项目采用模块化设计，每个模块职责单一：
-
-```racket
-;; database.rkt - 数据库操作
-(provide init-database add-todo get-all-todos update-todo-status delete-todo)
-
-;; web-server.rkt - Web服务器
-(provide start-server)
-
-;; main.rkt - 主程序协调
-(require "database.rkt" "web-server.rkt")
-```
-
-### 错误处理
-
-项目包含完善的错误处理机制：
-- 数据库连接错误处理
-- HTTP请求参数验证
-- JSON解析错误处理
-- 用户输入验证
-
-## 教学价值
-
-这个项目适合用于以下教学场景：
-
-1. **Racket语言入门**: 展示函数式编程、模块系统、数据结构操作
-2. **Web开发基础**: HTTP协议、RESTful API、前后端交互
-3. **数据库操作**: SQL基础、数据持久化、类型转换
-4. **软件工程实践**: 模块化设计、错误处理、测试方法
-
-## 扩展建议
-
-- 添加用户认证系统
-- 实现任务分类和标签功能
-- 添加任务优先级和截止日期
-- 支持任务搜索和过滤
-- 实现数据导入导出功能
-
-## 故障排除
-
-### 常见问题
-
-1. **端口被占用**
-   ```bash
-   # 查找占用8080端口的进程
-   lsof -i :8080
-   # 终止进程
-   kill -9 <PID>
-   ```
-
-2. **数据库权限问题**
-   ```bash
-   # 确保当前目录有写权限
-   chmod 755 .
-   ```
-
-3. **依赖包缺失**
-   ```bash
-   # 手动安装依赖包
-   raco pkg install web-server
-   raco pkg install db
-   ```
-
-## 贡献指南
-
-欢迎提交Issue和Pull Request来改进这个项目。
-
-## 许可证
-
-本项目仅用于教学目的，可自由使用和修改。
-
-## 联系方式
-
-如有问题或建议，请通过Issue联系。
+**享受使用Racket开发的乐趣！** 🎉

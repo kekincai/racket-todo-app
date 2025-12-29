@@ -3,7 +3,7 @@
 ;; 主测试运行器
 ;; 运行所有单元测试
 
-(require "test-framework.rkt"
+(require "../src/test-framework.rkt"
          "test-database.rkt"
          "test-logger.rkt"
          "test-web-server.rkt")
