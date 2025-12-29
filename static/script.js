@@ -6,15 +6,42 @@ document.addEventListener('DOMContentLoaded', function () {
     console.log('Racket TODO 应用已加载');
 
     // 绑定添加TODO表单的提交事件
-    const addForm = document.getElementById('add-todo-form');
+    const addForm = document.getElementById('add-form');
     if (addForm) {
         addForm.addEventListener('submit', handleAddTodo);
         console.log('添加TODO表单事件已绑定');
     }
 
+    // 初始化字符计数器
+    initializeCharacterCounters();
+
     // 为所有现有的按钮添加点击效果
     addButtonClickEffects();
 });
+
+// 初始化字符计数器
+function initializeCharacterCounters() {
+    const titleInput = document.getElementById('title');
+    const descInput = document.getElementById('description');
+    const titleCounter = document.getElementById('title-counter');
+    const descCounter = document.getElementById('desc-counter');
+
+    if (titleInput && titleCounter) {
+        titleInput.addEventListener('input', function () {
+            const length = this.value.length;
+            titleCounter.textContent = `${length}/100`;
+            titleCounter.style.color = length > 90 ? '#e74c3c' : length > 80 ? '#f39c12' : '#666';
+        });
+    }
+
+    if (descInput && descCounter) {
+        descInput.addEventListener('input', function () {
+            const length = this.value.length;
+            descCounter.textContent = `${length}/500`;
+            descCounter.style.color = length > 450 ? '#e74c3c' : length > 400 ? '#f39c12' : '#666';
+        });
+    }
+}
 
 // 为按钮添加点击效果
 function addButtonClickEffects() {
@@ -45,10 +72,22 @@ async function handleAddTodo(event) {
     const title = titleInput.value.trim();
     const description = descriptionInput.value.trim();
 
-    // 验证输入
+    // 前端验证
     if (!title) {
         showMessage('请输入任务标题', 'error');
         titleInput.focus();
+        return;
+    }
+
+    if (title.length > 100) {
+        showMessage('标题长度不能超过100个字符', 'error');
+        titleInput.focus();
+        return;
+    }
+
+    if (description.length > 500) {
+        showMessage('描述长度不能超过500个字符', 'error');
+        descriptionInput.focus();
         return;
     }
 
@@ -81,7 +120,7 @@ async function handleAddTodo(event) {
             descriptionInput.value = '';
 
             // 显示成功消息
-            showMessage('任务添加成功！', 'success');
+            showMessage(result.message || '任务添加成功！', 'success');
 
             // 刷新页面来更新TODO列表
             setTimeout(() => {

@@ -12,6 +12,26 @@
          json
          "database.rkt")
 
+;; 创建错误响应的辅助函数
+(define (error-response status-code error-message)
+  (response/full
+   status-code #"Bad Request"
+   (current-seconds)
+   #"application/json; charset=utf-8"
+   '()
+   (list (string->bytes/utf-8 
+          (jsexpr->string (hash 'error error-message 'success #f))))))
+
+;; 创建成功响应的辅助函数
+(define (success-response data)
+  (response/full
+   200 #"OK"
+   (current-seconds)
+   #"application/json; charset=utf-8"
+   '()
+   (list (string->bytes/utf-8 
+          (jsexpr->string (hash 'data data 'success #t))))))
+
 ;; 导出的函数
 (provide start-server)
 
@@ -105,8 +125,14 @@
    "  <div>"
    "    <h2>添加新任务</h2>"
    "    <form id='add-form'>"
-   "      <input type='text' id='title' placeholder='任务标题' required>"
-   "      <textarea id='description' placeholder='任务描述'></textarea>"
+   "      <div style='position: relative;'>"
+   "        <input type='text' id='title' placeholder='任务标题' required maxlength='100'>"
+   "        <small id='title-counter' style='position: absolute; right: 5px; top: -20px; color: #666;'>0/100</small>"
+   "      </div>"
+   "      <div style='position: relative; margin-top: 25px;'>"
+   "        <textarea id='description' placeholder='任务描述' maxlength='500'></textarea>"
+   "        <small id='desc-counter' style='position: absolute; right: 5px; top: -20px; color: #666;'>0/500</small>"
+   "      </div>"
    "      <button type='submit'>添加任务</button>"
    "    </form>"
    "  </div>"
@@ -202,91 +228,83 @@
    '()
    (list (string->bytes/utf-8 (jsexpr->string json-todos)))))
 
-;; 处理添加TODO的API请求
+;; 处理添加TODO的API请求（带验证）
 (define (handle-add-todo-api request)
   (define post-data (request-post-data/raw request))
   
   (if post-data
-      (let* ([json-str (bytes->string/utf-8 post-data)]
-             [json-data (string->jsexpr json-str)]
-             [title (hash-ref json-data 'title "")]
-             [description (hash-ref json-data 'description "")])
-        
-        (if (not (string=? title ""))
-            (let ([new-id (add-todo title description)])
-              (response/full
-               201 #"Created"
-               (current-seconds)
-               #"application/json; charset=utf-8"
-               '()
-               (list (string->bytes/utf-8 
-                      (jsexpr->string (hash 'id new-id 'message "TODO添加成功"))))))
+      (with-handlers ([exn:fail? (lambda (e) 
+                                   (error-response 400 (exn-message e)))])
+        (let* ([json-str (bytes->string/utf-8 post-data)]
+               [json-data (string->jsexpr json-str)]
+               [title (hash-ref json-data 'title "")]
+               [description (hash-ref json-data 'description "")])
+          
+          ;; 尝试添加TODO（会自动验证）
+          (let ([new-id (add-todo title description)])
             (response/full
-             400 #"Bad Request"
+             201 #"Created"
              (current-seconds)
              #"application/json; charset=utf-8"
              '()
              (list (string->bytes/utf-8 
-                    (jsexpr->string (hash 'error "标题不能为空")))))))
-      (response/full
-       400 #"Bad Request"
-       (current-seconds)
-       #"application/json; charset=utf-8"
-       '()
-       (list (string->bytes/utf-8 
-              (jsexpr->string (hash 'error "无效的请求数据")))))))
+                    (jsexpr->string (hash 'id new-id 
+                                          'message "TODO添加成功" 
+                                          'success #t))))))))
+      (error-response 400 "请求数据不能为空")))
 
-;; 处理更新TODO状态的API请求
+;; 处理更新TODO状态的API请求（带验证）
 (define (handle-update-todo-api request)
   (define path-parts (string-split (get-path-string (request-uri request)) "/"))
   (define todo-id-str (last path-parts))
-  (define todo-id (string->number todo-id-str))
   
-  (if todo-id
-      (let* ([post-data (request-post-data/raw request)]
-             [json-str (bytes->string/utf-8 post-data)]
-             [json-data (string->jsexpr json-str)]
-             [completed (hash-ref json-data 'completed #f)])
-        
-        (update-todo-status todo-id completed)
-        (response/full
-         200 #"OK"
-         (current-seconds)
-         #"application/json; charset=utf-8"
-         '()
-         (list (string->bytes/utf-8 
-                (jsexpr->string (hash 'message "TODO状态更新成功"))))))
-      (response/full
-       400 #"Bad Request"
-       (current-seconds)
-       #"application/json; charset=utf-8"
-       '()
-       (list (string->bytes/utf-8 
-              (jsexpr->string (hash 'error "无效的TODO ID")))))))
+  (with-handlers ([exn:fail? (lambda (e) 
+                               (error-response 400 (exn-message e)))])
+    (let ([todo-id (validate-todo-id todo-id-str)])
+      (if (number? todo-id)
+          (let* ([post-data (request-post-data/raw request)]
+                 [json-str (bytes->string/utf-8 post-data)]
+                 [json-data (string->jsexpr json-str)]
+                 [completed (hash-ref json-data 'completed #f)]
+                 [todo (get-todo-by-id todo-id)])
+            
+            (if todo
+                (begin
+                  (update-todo-status todo-id completed)
+                  (response/full
+                   200 #"OK"
+                   (current-seconds)
+                   #"application/json; charset=utf-8"
+                   '()
+                   (list (string->bytes/utf-8 
+                          (jsexpr->string (hash 'message "TODO状态更新成功" 
+                                                'success #t))))))
+                (error-response 404 "TODO项目不存在")))
+          (error-response 400 todo-id)))))
 
-;; 处理删除TODO的API请求
+;; 处理删除TODO的API请求（带验证）
 (define (handle-delete-todo-api request)
   (define path-parts (string-split (get-path-string (request-uri request)) "/"))
   (define todo-id-str (last path-parts))
-  (define todo-id (string->number todo-id-str))
   
-  (if todo-id
-      (begin
-        (delete-todo todo-id)
-        (response/full
-         200 #"OK"
-         (current-seconds)
-         #"application/json; charset=utf-8"
-         '()
-         (list (string->bytes/utf-8 
-                (jsexpr->string (hash 'message "TODO删除成功"))))))
-      (response/full
-       400 #"Bad Request"
-       (current-seconds)
-       #"application/json; charset=utf-8"
-       '()
-       (list (string->bytes/utf-8 
-              (jsexpr->string (hash 'error "无效的TODO ID")))))))
+  (with-handlers ([exn:fail? (lambda (e) 
+                               (error-response 400 (exn-message e)))])
+    (let ([todo-id (validate-todo-id todo-id-str)])
+      (if (number? todo-id)
+          (let ([todo (get-todo-by-id todo-id)])
+            (if todo
+                (begin
+                  (delete-todo todo-id)
+                  (response/full
+                   200 #"OK"
+                   (current-seconds)
+                   #"application/json; charset=utf-8"
+                   '()
+                   (list (string->bytes/utf-8 
+                          (jsexpr->string (hash 'message "TODO删除成功" 
+                                                'success #t))))))
+                (error-response 404 "TODO项目不存在")))
+          (error-response 400 todo-id)))))
 
 ;; 处理静态文件请求
 (define (handle-static-file request)

@@ -5,13 +5,51 @@
 
 (require db)
 
-;; 导出的函数
-(provide init-database
-         add-todo
-         get-all-todos
-         update-todo-status
-         delete-todo
-         get-todo-by-id)
+;; 数据验证函数
+;; 验证TODO标题
+(define (validate-title title)
+  (cond
+    [(not (string? title)) "标题必须是字符串"]
+    [(string=? (string-trim title) "") "标题不能为空"]
+    [(> (string-length title) 100) "标题长度不能超过100个字符"]
+    [(< (string-length title) 1) "标题至少需要1个字符"]
+    [else #f])) ; 返回#f表示验证通过
+
+;; 验证TODO描述
+(define (validate-description description)
+  (cond
+    [(not (string? description)) "描述必须是字符串"]
+    [(> (string-length description) 500) "描述长度不能超过500个字符"]
+    [else #f])) ; 返回#f表示验证通过
+
+;; 验证TODO ID
+(define (validate-todo-id id-str)
+  (define id (string->number id-str))
+  (cond
+    [(not id) "无效的TODO ID格式"]
+    [(not (integer? id)) "TODO ID必须是整数"]
+    [(< id 1) "TODO ID必须大于0"]
+    [else id])) ; 返回转换后的数字
+
+;; 清理和转义HTML内容，防止XSS攻击
+(define (sanitize-html-string str)
+  (if (string? str)
+      (string-replace
+       (string-replace
+        (string-replace
+         (string-replace
+          (string-replace str "&" "&amp;")
+          "<" "&lt;")
+         ">" "&gt;")
+        "\"" "&quot;")
+       "'" "&#x27;")
+      ""))
+
+;; 清理用户输入
+(define (sanitize-input input)
+  (if (string? input)
+      (sanitize-html-string (string-trim input))
+      ""))
 
 ;; 数据库连接对象
 (define db-connection #f)
@@ -35,16 +73,41 @@
   
   (displayln "数据库初始化完成"))
 
-;; 添加新的TODO项目
+;; 添加新的TODO项目（带验证）
 ;; 参数：title - 标题，description - 描述
-;; 返回：新创建的TODO的ID
+;; 返回：成功时返回新创建的TODO的ID，失败时返回错误信息
 (define (add-todo title description)
-  (query-exec db-connection
-              "INSERT INTO todos (title, description) VALUES (?, ?)"
-              title description)
+  ;; 清理输入
+  (define clean-title (sanitize-input title))
+  (define clean-description (sanitize-input description))
   
-  ;; 获取刚插入的记录ID
-  (query-value db-connection "SELECT last_insert_rowid()"))
+  ;; 验证输入
+  (define title-error (validate-title clean-title))
+  (define desc-error (validate-description clean-description))
+  
+  (cond
+    [title-error (error title-error)]
+    [desc-error (error desc-error)]
+    [else
+     ;; 验证通过，插入数据库
+     (query-exec db-connection
+                 "INSERT INTO todos (title, description) VALUES (?, ?)"
+                 clean-title clean-description)
+     
+     ;; 获取刚插入的记录ID
+     (query-value db-connection "SELECT last_insert_rowid()")]))
+
+;; 导出的函数
+(provide init-database
+         add-todo
+         get-all-todos
+         update-todo-status
+         delete-todo
+         get-todo-by-id
+         validate-title
+         validate-description
+         validate-todo-id
+         sanitize-input)
 
 ;; 获取所有TODO项目
 ;; 返回：包含所有TODO项目的列表
