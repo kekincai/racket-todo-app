@@ -10,7 +10,8 @@
          web-server/http/bindings
          net/url
          json
-         "database.rkt")
+         "database.rkt"
+         "logger.rkt")
 
 ;; 创建错误响应的辅助函数
 (define (error-response status-code error-message)
@@ -55,40 +56,53 @@
   (define method (request-method request))
   (define uri (request-uri request))
   (define path-string (get-path-string uri))
+  (define start-time (current-inexact-milliseconds))
   
-  ;; 根据请求路径和方法分发到不同的处理函数
-  (cond
-    ;; 首页 - 显示所有TODO项目
-    [(and (equal? method #"GET") 
-          (equal? path-string "/"))
-     (handle-index-page request)]
-    
-    ;; API: 获取所有TODO项目（JSON格式）
-    [(and (equal? method #"GET") 
-          (equal? path-string "/api/todos"))
-     (handle-get-todos-api request)]
-    
-    ;; API: 添加新的TODO项目
-    [(and (equal? method #"POST") 
-          (equal? path-string "/api/todos"))
-     (handle-add-todo-api request)]
-    
-    ;; API: 更新TODO项目状态
-    [(and (equal? method #"PUT") 
-          (string-prefix? path-string "/api/todos/"))
-     (handle-update-todo-api request)]
-    
-    ;; API: 删除TODO项目
-    [(and (equal? method #"DELETE") 
-          (string-prefix? path-string "/api/todos/"))
-     (handle-delete-todo-api request)]
-    
-    ;; 静态文件服务
-    [(equal? method #"GET")
-     (handle-static-file request)]
-    
-    ;; 404错误
-    [else (handle-404)]))
+  ;; 记录请求开始
+  (log-request (bytes->string/utf-8 method) path-string 0)
+  
+  ;; 处理请求并记录响应时间
+  (define response
+    (cond
+      ;; 首页 - 显示所有TODO项目
+      [(and (equal? method #"GET") 
+            (equal? path-string "/"))
+       (handle-index-page request)]
+      
+      ;; API: 获取所有TODO项目（JSON格式）
+      [(and (equal? method #"GET") 
+            (equal? path-string "/api/todos"))
+       (handle-get-todos-api request)]
+      
+      ;; API: 添加新的TODO项目
+      [(and (equal? method #"POST") 
+            (equal? path-string "/api/todos"))
+       (handle-add-todo-api request)]
+      
+      ;; API: 更新TODO项目状态
+      [(and (equal? method #"PUT") 
+            (string-prefix? path-string "/api/todos/"))
+       (handle-update-todo-api request)]
+      
+      ;; API: 删除TODO项目
+      [(and (equal? method #"DELETE") 
+            (string-prefix? path-string "/api/todos/"))
+       (handle-delete-todo-api request)]
+      
+      ;; 静态文件服务
+      [(equal? method #"GET")
+       (handle-static-file request)]
+      
+      ;; 404错误
+      [else (handle-404)]))
+  
+  ;; 记录请求完成和响应时间
+  (define end-time (current-inexact-milliseconds))
+  (define response-time (round (- end-time start-time)))
+  (define status-code (response-code response))
+  (log-request (bytes->string/utf-8 method) path-string status-code response-time)
+  
+  response)
 
 ;; 处理首页请求
 (define (handle-index-page request)
@@ -234,6 +248,7 @@
   
   (if post-data
       (with-handlers ([exn:fail? (lambda (e) 
+                                   (log-error (string-append "添加TODO失败: " (exn-message e)))
                                    (error-response 400 (exn-message e)))])
         (let* ([json-str (bytes->string/utf-8 post-data)]
                [json-data (string->jsexpr json-str)]
@@ -242,6 +257,7 @@
           
           ;; 尝试添加TODO（会自动验证）
           (let ([new-id (add-todo title description)])
+            (log-info (string-append "成功添加TODO: ID=" (number->string new-id) ", 标题=" title))
             (response/full
              201 #"Created"
              (current-seconds)
@@ -251,7 +267,9 @@
                     (jsexpr->string (hash 'id new-id 
                                           'message "TODO添加成功" 
                                           'success #t))))))))
-      (error-response 400 "请求数据不能为空")))
+      (begin
+        (log-warning "添加TODO失败: 请求数据为空")
+        (error-response 400 "请求数据不能为空"))))
 
 ;; 处理更新TODO状态的API请求（带验证）
 (define (handle-update-todo-api request)
@@ -259,6 +277,7 @@
   (define todo-id-str (last path-parts))
   
   (with-handlers ([exn:fail? (lambda (e) 
+                               (log-error (string-append "更新TODO失败: " (exn-message e)))
                                (error-response 400 (exn-message e)))])
     (let ([todo-id (validate-todo-id todo-id-str)])
       (if (number? todo-id)
@@ -271,6 +290,8 @@
             (if todo
                 (begin
                   (update-todo-status todo-id completed)
+                  (log-info (string-append "成功更新TODO状态: ID=" (number->string todo-id) 
+                                          ", 状态=" (if completed "已完成" "未完成")))
                   (response/full
                    200 #"OK"
                    (current-seconds)
@@ -279,8 +300,12 @@
                    (list (string->bytes/utf-8 
                           (jsexpr->string (hash 'message "TODO状态更新成功" 
                                                 'success #t))))))
-                (error-response 404 "TODO项目不存在")))
-          (error-response 400 todo-id)))))
+                (begin
+                  (log-warning (string-append "更新TODO失败: TODO不存在, ID=" (number->string todo-id)))
+                  (error-response 404 "TODO项目不存在"))))
+          (begin
+            (log-warning (string-append "更新TODO失败: 无效ID=" todo-id-str))
+            (error-response 400 todo-id))))))
 
 ;; 处理删除TODO的API请求（带验证）
 (define (handle-delete-todo-api request)
@@ -288,6 +313,7 @@
   (define todo-id-str (last path-parts))
   
   (with-handlers ([exn:fail? (lambda (e) 
+                               (log-error (string-append "删除TODO失败: " (exn-message e)))
                                (error-response 400 (exn-message e)))])
     (let ([todo-id (validate-todo-id todo-id-str)])
       (if (number? todo-id)
@@ -295,6 +321,7 @@
             (if todo
                 (begin
                   (delete-todo todo-id)
+                  (log-info (string-append "成功删除TODO: ID=" (number->string todo-id)))
                   (response/full
                    200 #"OK"
                    (current-seconds)
@@ -303,8 +330,12 @@
                    (list (string->bytes/utf-8 
                           (jsexpr->string (hash 'message "TODO删除成功" 
                                                 'success #t))))))
-                (error-response 404 "TODO项目不存在")))
-          (error-response 400 todo-id)))))
+                (begin
+                  (log-warning (string-append "删除TODO失败: TODO不存在, ID=" (number->string todo-id)))
+                  (error-response 404 "TODO项目不存在"))))
+          (begin
+            (log-warning (string-append "删除TODO失败: 无效ID=" todo-id-str))
+            (error-response 400 todo-id))))))
 
 ;; 处理静态文件请求
 (define (handle-static-file request)

@@ -4,17 +4,22 @@
 ;; 这是应用程序的入口点，负责初始化数据库和启动Web服务器
 
 (require "database.rkt"
-         "web-server.rkt")
+         "web-server.rkt"
+         "logger.rkt")
 
 ;; 主函数 - 程序的入口点
 (define (main)
   (displayln "=== Racket TODO 应用启动 ===")
   
-  ;; 1. 初始化数据库
+  ;; 1. 初始化日志系统
+  (displayln "正在初始化日志系统...")
+  (init-logger)
+  
+  ;; 2. 初始化数据库
   (displayln "正在初始化数据库...")
   (init-database)
   
-  ;; 2. 启动Web服务器
+  ;; 3. 启动Web服务器
   (displayln "正在启动Web服务器...")
   (start-server)
   

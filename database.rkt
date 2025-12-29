@@ -3,7 +3,8 @@
 ;; 数据库操作模块
 ;; 提供TODO应用的所有数据库相关功能
 
-(require db)
+(require db
+         "logger.rkt")
 
 ;; 数据验证函数
 ;; 验证TODO标题
@@ -71,6 +72,7 @@
                  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
                )")
   
+  (log-database-operation "数据库初始化" "创建todos表")
   (displayln "数据库初始化完成"))
 
 ;; 添加新的TODO项目（带验证）
@@ -86,8 +88,12 @@
   (define desc-error (validate-description clean-description))
   
   (cond
-    [title-error (error title-error)]
-    [desc-error (error desc-error)]
+    [title-error 
+     (log-warning (string-append "添加TODO失败: " title-error))
+     (error title-error)]
+    [desc-error 
+     (log-warning (string-append "添加TODO失败: " desc-error))
+     (error desc-error)]
     [else
      ;; 验证通过，插入数据库
      (query-exec db-connection
@@ -95,7 +101,11 @@
                  clean-title clean-description)
      
      ;; 获取刚插入的记录ID
-     (query-value db-connection "SELECT last_insert_rowid()")]))
+     (define new-id (query-value db-connection "SELECT last_insert_rowid()"))
+     (log-database-operation "添加TODO" 
+                            (string-append "ID: " (number->string new-id) 
+                                          ", 标题: " clean-title))
+     new-id]))
 
 ;; 导出的函数
 (provide init-database
@@ -112,6 +122,7 @@
 ;; 获取所有TODO项目
 ;; 返回：包含所有TODO项目的列表
 (define (get-all-todos)
+  (log-database-operation "查询所有TODO")
   (query-rows db-connection
               "SELECT id, title, description, completed, created_at, updated_at 
                FROM todos 
@@ -121,6 +132,7 @@
 ;; 参数：todo-id - TODO项目的ID
 ;; 返回：TODO项目的详细信息，如果不存在则返回#f
 (define (get-todo-by-id todo-id)
+  (log-database-operation "查询TODO" (string-append "ID: " (number->string todo-id)))
   (define result (query-maybe-row db-connection
                                   "SELECT id, title, description, completed, created_at, updated_at 
                                    FROM todos 
@@ -138,7 +150,10 @@
               "UPDATE todos 
                SET completed = ?, updated_at = CURRENT_TIMESTAMP 
                WHERE id = ?"
-              completed-int todo-id))
+              completed-int todo-id)
+  (log-database-operation "更新TODO状态" 
+                         (string-append "ID: " (number->string todo-id) 
+                                       ", 完成状态: " (if completed "已完成" "未完成"))))
 
 ;; 删除TODO项目
 ;; 参数：todo-id - 要删除的TODO项目的ID
@@ -146,7 +161,8 @@
 (define (delete-todo todo-id)
   (query-exec db-connection
               "DELETE FROM todos WHERE id = ?"
-              todo-id))
+              todo-id)
+  (log-database-operation "删除TODO" (string-append "ID: " (number->string todo-id))))
 
 ;; 关闭数据库连接（程序结束时调用）
 (define (close-database)
